@@ -110,6 +110,9 @@ resource "proxmox_virtual_environment_vm" "flatcar" {
   on_boot     = true
   boot_order  = [var.disks[0].interface]
 
+  # On a replace, keep VM 800 in its backup job: the default (true) purges it, and PVE then deletes the emptied job (backup-jobs).
+  purge_on_destroy = false
+
   machine = "q35"
   bios    = "ovmf"
 

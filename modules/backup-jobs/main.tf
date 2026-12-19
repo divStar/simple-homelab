@@ -245,6 +245,11 @@ resource "ssh_resource" "create_folder_backup_config_dir" {
   timeout = "20s"
 }
 
+# `file { source }` content isn't diffed by the ssh provider - this forces a re-push whenever the script changes.
+resource "terraform_data" "folder_backup_script_trigger" {
+  triggers_replace = filesha256("${path.module}/files/pbs-folder-backup.sh")
+}
+
 # Push folder backup infrastructure to the host.
 resource "ssh_resource" "push_folder_backup_infra" {
   depends_on = [ssh_resource.grant_pbs_token_acl, ssh_resource.create_folder_backup_config_dir]
@@ -271,6 +276,10 @@ resource "ssh_resource" "push_folder_backup_infra" {
   commands = ["systemctl daemon-reload"]
 
   timeout = "1m"
+
+  lifecycle {
+    replace_triggered_by = [terraform_data.folder_backup_script_trigger]
+  }
 }
 
 # Delete folder backup infrastructure from host.
@@ -305,9 +314,10 @@ resource "ssh_resource" "folder_backup" {
 
   file {
     content = templatefile("${path.module}/files/folder.env.tftpl", {
-      name       = each.key
-      archives   = join(" ", each.value.archives)
-      prune_args = join(" ", [for k, v in each.value.prune_backups : "--${k} ${v}"])
+      name         = each.key
+      archives     = join(" ", each.value.archives)
+      prune_args   = join(" ", [for k, v in each.value.prune_backups : "--${k} ${v}"])
+      exclude_args = join(" ", [for e in each.value.excludes : "--exclude ${e}"])
     })
     destination = "/etc/pbs-folder-backup/${each.key}.env"
     permissions = "0600"

@@ -47,6 +47,9 @@ resource "proxmox_virtual_environment_vm" "opnsense" {
   boot_order    = var.boot_from_installer ? ["ide3", "scsi0"] : ["scsi0"]
   scsi_hardware = "virtio-scsi-single" # required for per-disk `iothread` on scsi0 below to actually take effect
 
+  # On a replace, keep this VM in its backup job: the default (true) purges it, and PVE then deletes the emptied job (backup-jobs).
+  purge_on_destroy = false
+
   machine = "q35"
   bios    = "ovmf"
 

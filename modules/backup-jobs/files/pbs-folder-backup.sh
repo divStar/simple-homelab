@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs one folder's PBS backup + prune. Invoked as: pbs-folder-backup.sh <name>
 # <name> must match a file at /etc/pbs-folder-backup/<name>.env (ARCHIVES,
-# BACKUP_ID, PRUNE_ARGS - namespace is <name> itself). Credentials come from
+# BACKUP_ID, PRUNE_ARGS, EXCLUDE_ARGS - namespace is <name> itself). Credentials come from
 # the separate shared /etc/pbs-folder-backup/credentials.env.
 set -euo pipefail
 
@@ -20,6 +20,6 @@ export PBS_REPOSITORY PBS_PASSWORD
 # exists), so no existence check needed here.
 proxmox-backup-client namespace create "$NAME"
 
-proxmox-backup-client backup $ARCHIVES --ns "$NAME" --backup-id "$BACKUP_ID" --backup-type host
+proxmox-backup-client backup $ARCHIVES ${EXCLUDE_ARGS:-} --ns "$NAME" --backup-id "$BACKUP_ID" --backup-type host
 
 proxmox-backup-client prune "host/$BACKUP_ID" --ns "$NAME" $PRUNE_ARGS

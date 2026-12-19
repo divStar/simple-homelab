@@ -187,13 +187,14 @@ variable "guests" {
 # that only runs every 2 months doesn't map cleanly onto calendar-month
 # buckets, keep-last just keeps the N most recent runs regardless of cadence.
 variable "folders" {
-  description = "Map of name => { archives, schedule, prune_backups, verify_schedule } - one host-type PBS backup+prune+verify per entry, its own namespace (= the map key)"
+  description = "Map of name => { archives, excludes, schedule, prune_backups, verify_schedule } - one host-type PBS backup+prune+verify per entry, its own namespace (= the map key)"
   type = map(object({
-    archives      = list(string) # "<archive-name>.pxar:<source-path>" specs, proxmox-backup-client's own format
+    archives      = list(string)               # "<archive-name>.pxar:<source-path>" specs, proxmox-backup-client's own format
+    excludes      = optional(list(string), []) # --exclude patterns (.pxarexclude syntax, leading / = archive root), no spaces
     schedule      = string
     prune_backups = map(string)
-    exec_start_pre = optional(object({ # optional pre-fetch step, run before the backup itself
-      script      = string             # filename under files/
+    exec_start_pre = optional(object({    # optional pre-fetch step, run before the backup itself
+      script      = string                # filename under files/
       environment = optional(map(string)) # -> EnvironmentFile=; secrets come from var.folder_secrets instead, see main.tf
     }))
     verify_schedule = string # schedule of the PBS verify job for this folder's namespace
@@ -230,6 +231,7 @@ variable "folders" {
     }
     "temp" = {
       archives      = ["temp.pxar:/mnt/storage/temp"]
+      excludes      = ["/ak-cache"] # Artifact Keeper's proxy cache (docker-apps/artifact-keeper) - re-downloadable, GBs
       schedule      = "00:30"
       prune_backups = { "keep-daily" = "7", "keep-weekly" = "4", "keep-monthly" = "6" }
 

@@ -32,6 +32,7 @@ recovery-relevant config).
   - _ssh_resource_.[push_flatcar_data_export](#ssh_resourcepush_flatcar_data_export)
   - _ssh_resource_.[push_folder_backup_infra](#ssh_resourcepush_folder_backup_infra)
   - _ssh_resource_.[verify_job](#ssh_resourceverify_job)
+  - _terraform_data_.[folder_backup_script_trigger](#terraform_datafolder_backup_script_trigger)
 - [Variables](#variables)
   - [pbs](#pbs-required) (**Required**)
   - [proxmox](#proxmox-required) (**Required**)
@@ -170,7 +171,7 @@ Remove the Flatcar data export job on module destroy.
     </tr>
     <tr>
       <td>In file</td>
-      <td><a href="./main.tf#L412"><code>main.tf#L412</code></a></td>
+      <td><a href="./main.tf#L422"><code>main.tf#L422</code></a></td>
     </tr>
   </table>
 </blockquote><!-- resource:"ssh_resource.delete_flatcar_data_export":end -->
@@ -186,7 +187,7 @@ Delete folder backup runs.
     </tr>
     <tr>
       <td>In file</td>
-      <td><a href="./main.tf#L360"><code>main.tf#L360</code></a></td>
+      <td><a href="./main.tf#L370"><code>main.tf#L370</code></a></td>
     </tr>
   </table>
 </blockquote><!-- resource:"ssh_resource.delete_folder_backup":end -->
@@ -202,7 +203,7 @@ Delete folder backup infrastructure from host.
     </tr>
     <tr>
       <td>In file</td>
-      <td><a href="./main.tf#L277"><code>main.tf#L277</code></a></td>
+      <td><a href="./main.tf#L286"><code>main.tf#L286</code></a></td>
     </tr>
   </table>
 </blockquote><!-- resource:"ssh_resource.delete_folder_backup_infra":end -->
@@ -250,7 +251,7 @@ One concrete timer + one per-folder env file per var.folders entry - namespace i
     </tr>
     <tr>
       <td>In file</td>
-      <td><a href="./main.tf#L297"><code>main.tf#L297</code></a></td>
+      <td><a href="./main.tf#L306"><code>main.tf#L306</code></a></td>
     </tr>
   </table>
 </blockquote><!-- resource:"ssh_resource.folder_backup":end -->
@@ -314,7 +315,7 @@ Daily export of docker-vm's data disks into the Proxmox import directory, so a d
     </tr>
     <tr>
       <td>In file</td>
-      <td><a href="./main.tf#L380"><code>main.tf#L380</code></a></td>
+      <td><a href="./main.tf#L390"><code>main.tf#L390</code></a></td>
     </tr>
   </table>
 </blockquote><!-- resource:"ssh_resource.push_flatcar_data_export":end -->
@@ -330,7 +331,7 @@ Push folder backup infrastructure to the host.
     </tr>
     <tr>
       <td>In file</td>
-      <td><a href="./main.tf#L249"><code>main.tf#L249</code></a></td>
+      <td><a href="./main.tf#L254"><code>main.tf#L254</code></a></td>
     </tr>
   </table>
 </blockquote><!-- resource:"ssh_resource.push_folder_backup_infra":end -->
@@ -350,6 +351,22 @@ PBS's own verify jobs, one per namespace (see local.verify_jobs); always verifyi
     </tr>
   </table>
 </blockquote><!-- resource:"ssh_resource.verify_job":end -->
+<blockquote><!-- resource:"terraform_data.folder_backup_script_trigger":start -->
+
+### _terraform_data_.`folder_backup_script_trigger`
+
+`file { source }` content isn't diffed by the ssh provider - this forces a re-push whenever the script changes.
+  <table>
+    <tr>
+      <td>Provider</td>
+      <td><code>terraform (hashicorp/terraform)</code></td>
+    </tr>
+    <tr>
+      <td>In file</td>
+      <td><a href="./main.tf#L249"><code>main.tf#L249</code></a></td>
+    </tr>
+  </table>
+</blockquote><!-- resource:"terraform_data.folder_backup_script_trigger":end -->
 
 ## Variables
   
@@ -444,7 +461,7 @@ Map of folder name => extra env vars for that folder's exec_start_pre script
 
 ### `folders` (*Optional*)
 
-Map of name => { archives, schedule, prune_backups, verify_schedule } - one host-type PBS backup+prune+verify per entry, its own namespace (= the map key)
+Map of name => { archives, excludes, schedule, prune_backups, verify_schedule } - one host-type PBS backup+prune+verify per entry, its own namespace (= the map key)
 
 <details style="border-top-color: inherit; border-top-width: 0.1em; border-top-style: solid; padding-top: 0.5em; padding-bottom: 0.5em;">
   <summary>Show more...</summary>
@@ -452,11 +469,12 @@ Map of name => { archives, schedule, prune_backups, verify_schedule } - one host
   **Type**:
   ```hcl
   map(object({
-    archives      = list(string) # "<archive-name>.pxar:<source-path>" specs, proxmox-backup-client's own format
+    archives      = list(string)               # "<archive-name>.pxar:<source-path>" specs, proxmox-backup-client's own format
+    excludes      = optional(list(string), []) # --exclude patterns (.pxarexclude syntax, leading / = archive root), no spaces
     schedule      = string
     prune_backups = map(string)
-    exec_start_pre = optional(object({ # optional pre-fetch step, run before the backup itself
-      script      = string             # filename under files/
+    exec_start_pre = optional(object({    # optional pre-fetch step, run before the backup itself
+      script      = string                # filename under files/
       environment = optional(map(string)) # -> EnvironmentFile=; secrets come from var.folder_secrets instead, see main.tf
     }))
     verify_schedule = string # schedule of the PBS verify job for this folder's namespace
@@ -610,6 +628,9 @@ Map of name => { archives, schedule, prune_backups, verify_schedule } - one host
   "temp": {
     "archives": [
       "temp.pxar:/mnt/storage/temp"
+    ],
+    "excludes": [
+      "/ak-cache"
     ],
     "prune_backups": {
       "keep-daily": "7",
