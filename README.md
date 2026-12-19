@@ -52,6 +52,7 @@ Not Terraform-managed - present on the network, documented here for reference on
 | <img src="images/icons/mosquitto.svg" width="64" height="64" align="right" alt="MQTT">**[MQTT](modules/docker-apps/modules/mqtt/README.md)**<br>Mosquitto broker for Tasmota smart plugs, exported to Prometheus via mqtt-exporter |
 | <img src="images/icons/scanopy.svg" width="64" height="64" align="right" alt="Scanopy"> <img src="images/icons/postgres.svg" width="64" height="64" align="right" alt="Scanopy">**[Scanopy](modules/docker-apps/modules/scanopy/README.md)**<br>Automated network topology mapping (L2/L3/workloads) - experimental, unfamiliar tool, evaluate before trusting |
 | <img src="images/icons/homarr.svg" width="64" height="64" align="right" alt="Homarr">**[Homarr](modules/docker-apps/modules/homarr/README.md)**<br>Unified dashboard - container/hardware overview, service bookmarks, per-group boards via SSO |
+| <img src="images/icons/artifact-keeper.svg" width="64" height="64" align="right" alt="Artifact Keeper"> <img src="images/icons/postgres.svg" width="64" height="64" align="right" alt="Artifact Keeper">**[Artifact Keeper](modules/docker-apps/modules/artifact-keeper/README.md)**<br>Artifact registry and pull-through cache (GitHub files, PyPI, Docker Hub, ...) for faster, offline-tolerant builds |
 <!-- generated:docker-apps-list:end -->
 
 ### Other modules

@@ -1,0 +1,132 @@
+# This module's documentation: ./README.md
+# docs-title: Artifact Keeper
+# docs-purpose: Artifact registry and pull-through cache (GitHub files, PyPI, Docker Hub, ...) for faster, offline-tolerant builds
+# Upstream reference compose: https://github.com/artifact-keeper/artifact-keeper/blob/main/docker-compose.yml
+# Left out for the trial (see README): OpenSearch, Trivy, OpenSCAP, Dependency-Track and Caddy (Traefik replaces it).
+services:
+  artifact-keeper-db:
+    image: postgres:18-alpine
+    container_name: artifact-keeper-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER
+      - POSTGRES_PASSWORD
+      - POSTGRES_DB
+    networks:
+      - artifact-keeper-network
+    volumes:
+      - artifact-keeper-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  artifact-keeper:
+    image: ghcr.io/artifact-keeper/artifact-keeper-backend:latest
+    container_name: artifact-keeper
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL
+      - ENVIRONMENT
+      - RUST_LOG
+      - AK_EXTERNAL_URL
+      - CORS_ORIGINS
+      - RATE_LIMIT_TRUSTED_PROXY_CIDRS
+      # Secrets
+      - JWT_SECRET
+      - SSO_ENCRYPTION_KEY
+      - AK_WEBHOOK_SECRET_KEY
+      - PEER_API_KEY
+      - ADMIN_PASSWORD
+      - ALLOW_LOCAL_ADMIN_LOGIN
+      # Private CA + private IdP address
+      - CUSTOM_CA_CERT_PATH
+      - SSO_ALLOW_PRIVATE_IPS
+      # OIDC setup
+      - OIDC_NAME
+      - OIDC_ISSUER
+      - OIDC_CLIENT_ID
+      - OIDC_CLIENT_SECRET
+      - OIDC_REDIRECT_URI
+      - OIDC_SCOPES
+      - OIDC_GROUPS_CLAIM
+      - OIDC_USERNAME_CLAIM
+      - OIDC_EMAIL_CLAIM
+      - OIDC_DISPLAY_NAME_CLAIM
+      - OIDC_ADMIN_GROUP
+      - OIDC_DEFAULT_ROLE
+      - OIDC_AUTO_CREATE_USERS
+      - OIDC_PKCE_ENABLED
+    networks:
+      service-network:
+        priority: 100   # Primary network - used for Traefik/outbound routing (upstream fetches)
+      artifact-keeper-network:
+        priority: 10    # Internal only - used to reach artifact-keeper-db and artifact-keeper-web
+    labels:
+      - "traefik.enable=true"
+      - "traefik-tier=services"
+      - "traefik.docker.network=service-network"
+      # API, health and package-format paths go to the backend; everything else to the web UI (router below).
+      # Mirrors `backend_routes` in upstream's docker/Caddyfile - keep in step when a new format prefix appears there.
+      # The longer rule wins by Traefik's default priority (rule length), so no explicit priority is needed.
+      - "traefik.http.routers.artifact-keeper.rule=Host(`artifacts.${BASE_DOMAIN}`) && (Path(`/health`) || Path(`/livez`) || Path(`/readyz`) || Path(`/metrics`) || Path(`/v2`) || PathRegexp(`^/(swagger-ui|api/|v2/|general/|maven/|npm/|pypi/|nuget/|cargo/|gems/|go/|helm/|debian/|rpm/|alpine/|pacman/|composer/|conan/|conda/|t/|swift/|terraform/|cocoapods/|hex/|pub/|lfs/|ivy/|chef/|puppet/|ansible/|cran/|bazel/|huggingface/|mcp/|jetbrains/|agentplugins/|vscode/|proto/|incus/|lxc/|ext/)`))"
+      - "traefik.http.routers.artifact-keeper.entrypoints=websecure"
+      - "traefik.http.routers.artifact-keeper.service=artifact-keeper"
+      - "traefik.http.services.artifact-keeper.loadbalancer.server.port=8080"
+    volumes:
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      # Backups and plugins - not re-downloadable, so they stay on a Docker volume
+      - artifact-keeper-data:/data
+      # Artifact storage (proxy cache) - re-downloadable, so it lives on virtiofs (host: /mnt/storage/temp/ak-cache)
+      - /mnt/temp/ak-cache:/data/storage
+    depends_on:
+      artifact-keeper-db:
+        condition: service_healthy
+    healthcheck:
+      # The image's own probe: GET /health (database and storage)
+      test: ["CMD", "artifact-keeper", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  artifact-keeper-web:
+    # `main`, not `latest`: release v1.12.2 lacks RP-initiated logout and the no-silent-SSO-after-sign-out guard
+    # (artifact-keeper-web#1272), so signing out never sticks. Back to `latest` once a release newer than 1.12.2 ships.
+    image: ghcr.io/artifact-keeper/artifact-keeper-web:main
+    container_name: artifact-keeper-web
+    restart: unless-stopped
+    environment:
+      - BACKEND_URL
+      - AK_ENFORCE_HTTPS
+    networks:
+      service-network:
+        priority: 100   # Primary network - used for Traefik routing
+      artifact-keeper-network:
+        priority: 10    # Internal only - used to reach artifact-keeper
+    labels:
+      - "traefik.enable=true"
+      - "traefik-tier=services"
+      - "traefik.docker.network=service-network"
+      - "traefik.http.routers.artifact-keeper-web.rule=Host(`artifacts.${BASE_DOMAIN}`)"
+      - "traefik.http.routers.artifact-keeper-web.entrypoints=websecure"
+      - "traefik.http.routers.artifact-keeper-web.service=artifact-keeper-web"
+      - "traefik.http.services.artifact-keeper-web.loadbalancer.server.port=3000"
+    depends_on:
+      artifact-keeper:
+        condition: service_healthy
+    # No healthcheck: the image is built FROM scratch (node only, no shell/curl), same as upstream's compose.
+
+networks:
+  service-network:
+    external: true
+  artifact-keeper-network:
+    external: true
+
+volumes:
+  artifact-keeper-data:
+    external: true
+  artifact-keeper-db-data:
+    external: true

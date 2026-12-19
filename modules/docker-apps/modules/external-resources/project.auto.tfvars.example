@@ -26,6 +26,14 @@ networks = {
       "com.docker-vm.description"   = "Grist's internal network"
     }
   }
+  "artifact-keeper-network" = {
+    subnet  = "172.20.110.0/24"
+    gateway = "172.20.110.1"
+    labels = {
+      "com.docker-vm.managed-using" = "Terraform"
+      "com.docker-vm.description"   = "Internal network for artifact-keeper-db/artifact-keeper/artifact-keeper-web to reach each other"
+    }
+  }
 }
 
 volumes = {
@@ -62,6 +70,20 @@ volumes = {
       "com.docker-vm.managed-using" = "Terraform"
       "com.docker-vm.description"   = "Homarr's Data volume (/appdata, incl. SQLite DB)"
       "com.docker-vm.tags"          = "homarr"
+    }
+  }
+  "artifact-keeper-data" = {
+    labels = {
+      "com.docker-vm.managed-using" = "Terraform"
+      "com.docker-vm.description"   = "Artifact Keeper's Data volume (/data: backups, plugins; /data/storage is the virtiofs cache)"
+      "com.docker-vm.tags"          = "artifact-keeper"
+    }
+  }
+  "artifact-keeper-db-data" = {
+    labels = {
+      "com.docker-vm.managed-using" = "Terraform"
+      "com.docker-vm.description"   = "Artifact Keeper's PostgreSQL Data volume"
+      "com.docker-vm.tags"          = "artifact-keeper,postgresql"
     }
   }
 }
