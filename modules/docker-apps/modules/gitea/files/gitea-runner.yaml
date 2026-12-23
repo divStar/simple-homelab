@@ -3,11 +3,15 @@
 # Lives on the Docker VM at /mnt/data/gitea/gitea-runner.yaml (scripts/upload-configs.sh).
 
 runner:
+  # Two jobs at once, so a workflow's independent jobs don't queue behind each other
+  capacity: 2
   envs:
     # Node-based actions (e.g. actions/checkout) ignore the system CA bundle and need the homelab CA explicitly
     NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
 
 container:
+  # Ask the registry for a newer image before each job; otherwise a rebuilt `:latest` never replaces the one already on this VM
+  force_pull: true
   # Job containers can only reach gitea.my.world (Traefik on this VM) from a network Traefik is attached to
   network: service-network
   # Trust the homelab Step CA through the host's CA bundle, the same file gitea and gitea-runner mount
